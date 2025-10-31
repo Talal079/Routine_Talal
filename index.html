@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الانضباط اليومي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9; /* Slate 100 */
+            color: #0f172a; /* Slate 900 */
+        }
+        
+        /* --- أنماط أزرار اختيار الصلاة --- */
+        .prayer-tab {
+            padding: 0.75rem 1.5rem;
+            cursor: pointer;
+            background-color: #ffffff;
+            color: #334155; /* Slate 600 */
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0; /* Slate 200 */
+        }
+        .prayer-tab.active {
+            background-color: #3b82f6; /* Blue 500 */
+            color: white;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+            border-color: #3b82f6;
+        }
+
+        .schedule-table {
+            display: none; /* يتم إظهاره بـ .active */
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border-radius: 0.75rem;
+            overflow: hidden;
+            background-color: #ffffff;
+        }
+        .schedule-table.active {
+            display: table;
+        }
+        thead th {
+            background-color: #475569; /* Slate 600 */
+            color: white;
+            padding: 1rem;
+            text-align: right;
+            font-weight: 700;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        tbody tr {
+            border-bottom: 1px solid #e2e8f0; /* Slate 200 */
+            transition: background-color 0.3s;
+        }
+        tbody tr:last-child {
+            border-bottom: none;
+        }
+        tbody td {
+            padding: 1rem;
+            vertical-align: middle;
+        }
+
+        /* --- أنماط الحالات (قادم، نشط، مكتمل، فائت) --- */
+        .task-upcoming { color: #64748b; }
+        .task-active {
+            background-color: #eff6ff;
+            border-right: 5px solid #3b82f6;
+            font-weight: 600;
+            color: #1e40af;
+            animation: pulse-bg 2s infinite;
+        }
+        @keyframes pulse-bg {
+            0% { background-color: #eff6ff; }
+            50% { background-color: #dbeafe; }
+            100% { background-color: #eff6ff; }
+        }
+        .task-complete { background-color: #f0fdf4; color: #6b7280; }
+        .task-complete .task-cell { text-decoration: line-through; color: #15803d; }
+        .task-complete .status-cell { color: #16a34a; font-weight: 700; }
+        .task-missed { background-color: #fef2f2; color: #9ca3af; }
+        .task-missed .task-cell { text-decoration: line-through; color: #b91c1c; }
+        .task-missed .status-cell { color: #dc2626; font-weight: 700; }
+
+        /* --- لوحة التحكم العلوية --- */
+        #dashboard {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.07);
+            margin-bottom: 2rem;
+        }
+        #digital-clock { font-size: 2.5rem; font-weight: 700; color: #1e293b; letter-spacing: -1px; }
+        #current-day { font-size: 1.25rem; font-weight: 600; color: #475569; }
+        #current-task-container { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1rem; border-radius: 0.5rem; margin-top: 1rem; }
+        #current-task-title { font-weight: 600; color: #3b82f6; margin-bottom: 0.25rem; }
+        #current-task { font-weight: 700; font-size: 1.125rem; color: #1e293b; }
+
+        /* --- شريط التقدم --- */
+        #progress-container { width: 100%; background-color: #e2e8f0; border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; }
+        #progress-bar-inner { height: 20px; width: 0%; background-color: #22c55e; color: white; font-weight: 700; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; transition: width 0.5s ease; }
+
+        /* --- النافذة المنبثقة (Modal) --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
+        .modal-overlay.visible { opacity: 1; visibility: visible; }
+        .modal-content { background: white; padding: 2rem; border-radius: 0.75rem; width: 90%; max-width: 500px; text-align: center; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); transform: scale(0.9); transition: transform 0.3s; }
+        .modal-overlay.visible .modal-content { transform: scale(1); }
+        .modal-title { font-size: 1.5rem; font-weight: 700; color: #3b82f6; margin-bottom: 1rem; } /* (لون أزرق) */
+        .modal-body { font-size: 1.25rem; margin-bottom: 1.5rem; line-height: 2; }
+        .modal-close { background-color: #3b82f6; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: background-color 0.3s; }
+        .modal-close:hover { background-color: #2563eb; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <div id="dashboard">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center">
+                <div>
+                    <h1 id="current-day" class="text-xl font-bold text-gray-700">تحميل...</h1>
+                    <div id="digital-clock" class="text-5xl font-bold text-gray-900">00:00:00</div>
+                </div>
+                <div id="current-task-container" class="w-full md:w-1/2 mt-4 md:mt-0">
+                    <div id="current-task-title" class="text-blue-600 font-semibold">المهمة الحالية:</div>
+                    <div id="current-task" class="text-lg font-bold">...</div>
+                </div>
+            </div>
+            <div id="progress-container" class="mt-4">
+                <div id="progress-bar-inner">0%</div>
+            </div>
+        </div>
+        
+        <div id="tabs-container" class="flex flex-wrap gap-2 justify-center mb-6">
+            <button class="prayer-tab" onclick="showPrayer('fajr')">الفجر</button>
+            <button class="prayer-tab" onclick="showPrayer('dhuhr')">الظهر</button>
+            <button class="prayer-tab" onclick="showPrayer('asr')">العصر</button>
+            <button class="prayer-tab" onclick="showPrayer('maghrib')">المغرب</button>
+            <button class="prayer-tab" onclick="showPrayer('isha')">العشاء</button>
+        </div>
+
+        <table id="schedule-fajr" class="schedule-table">
+            <thead>
+                <tr>
+                    <th>إنجاز</th>
+                    <th class="w-3/5">المهمة</th>
+                    <th class="w-2/5">ملاحظات</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-1" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">دش بارد</td>
+                    <td>استعداد ونشاط</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-2" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">صلاة الفجر</td>
+                    <td>أذكار الصباح</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-3" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">الفطور</td>
+                    <td>وجبة غنية بالبروتين</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-4" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">قراءة قرآن</td>
+                    <td>صفحتان على الأقل</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-5" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">مهمة صباحية (مثال: دراسة)</td>
+                    <td>(بدلاً من أذكار الصباح)</td>
+                    <td class="status-cell"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table id="schedule-dhuhr" class="schedule-table">
+            <thead>
+                <tr>
+                    <th>إنجاز</th>
+                    <th class="w-3/5">المهمة</th>
+                    <th class="w-2/5">ملاحظات</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-6" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">صلاة الظهر</td>
+                    <td>أذكار</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-7" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">راحة + نوم 20 دقيقة</td>
+                    <td>قيلولة (استشفاء عقلي)</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-8" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">وجبة (الغداء)</td>
+                    <td></td>
+                    <td class="status-cell"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table id="schedule-asr" class="schedule-table">
+            <thead>
+                <tr>
+                    <th>إنجاز</th>
+                    <th class="w-3/5">المهمة</th>
+                    <th class="w-2/5">ملاحظات</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-9" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">صلاة العصر</td>
+                    <td>أذكار</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-10" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">دراسة (الجزء الأول 45د)</td>
+                    <td>45 دقيقة تركيز</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-11" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">راحة (15د)</td>
+                    <td>15 دقيقة</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-12" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">دراسة (الجزء الثاني 45د)</td>
+                    <td>45 دقيقة تركيز (المجموع 90د)</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-13" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">وجبة سناك</td>
+                    <td></td>
+                    <td class="status-cell"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table id="schedule-maghrib" class="schedule-table">
+            <thead>
+                <tr>
+                    <th>إنجاز</th>
+                    <th class="w-3/5">المهمة</th>
+                    <th class="w-2/5">ملاحظات</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-14" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">صلاة المغرب</td>
+                    <td>أذكار المساء</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-15" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">ترفيه</td>
+                    <td>30 دقيقة وقت مفتوح</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-16" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">وجبة قبل التمرين</td>
+                    <td>(Pre-workout meal)</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-17" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">التجهيز للجيم</td>
+                    <td></td>
+                    <td class="status-cell"></td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <table id="schedule-isha" class="schedule-table">
+            <thead>
+                <tr>
+                    <th>إنجاز</th>
+                    <th class="w-3/5">المهمة</th>
+                    <th class="w-2/5">ملاحظات</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-18" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">صلاة العشاء</td>
+                    <td>أذكار</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-19" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">جيم (ساعتين)</td>
+                    <td>تمرين بتركيز</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-20" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">وجبة بعد التمرين</td>
+                    <td>(Post-workout meal) + عشاء</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-21" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">قراءة كتاب</td>
+                    <td>10 دقائق</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-22" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">ترتيب ثياب الغد</td>
+                    <td>استعداد لليوم التالي</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-23" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">مهمة مسائية (مثال: مراجعة)</td>
+                    <td>(بدلاً من أذكار المساء)</td>
+                    <td class="status-cell"></td>
+                </tr>
+                <tr>
+                    <td><input type="checkbox" class="task-check" id="task-24" onchange="handleTaskCheck(this)"></td>
+                    <td class="task-cell">النوم</td>
+                    <td>(عند 11م)</td>
+                    <td class="status-cell"></td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+    <div id="taskModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 class="modal-title">تذكير</h2> 
+            <p id="modalMessage" class="modal-body">
+                ﴿ رَبِّ اشْرَحْ لِي صَدْرِي ۝ وَيَسِّرْ لِي أَمْرِي ۝ وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي ۝ يَفْقَهُوا قَوْلِي ﴾
+            </p>
+            <button id="modalClose" class="modal-close" onclick="hideModal()">أدرك ذلك</button>
+        </div>
+    </div>
+
+    <div id="motivationModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="motivationTitle" class="modal-title" style="color: #22c55e;">أحسنت صنعاً!</h2> 
+            <p id="motivationMessage" class="modal-body" style="font-size: 1.5rem; line-height: 1.8;">
+                </p>
+            </div>
+    </div>
+
+
+    <script>
+        const dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+        let mainInterval;
+
+        // --- مصفوفة الآيات التحفيزية ---
+        const motivationalVerses = [
+            "﴿وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ﴾",
+            "﴿إِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ﴾",
+            "﴿فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ﴾",
+            "﴿وَأَنْ لَيْسَ لِلْإِنْسَانِ إِلَّا مَا سَعَى﴾",
+            "﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾",
+            "﴿لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا﴾"
+        ];
+        let lastVerseIndex = -1; // لمنع تكرار نفس الآية مرتين
+
+        // --- أوقات الصلاة المرجعية ---
+        const prayerTimeDefinitions = {
+            fajr: { hour: 6, minute: 0 },    // 6:00 AM
+            dhuhr: { hour: 13, minute: 0 },   // 1:00 PM
+            asr: { hour: 16, minute: 0 },    // 4:00 PM
+            maghrib: { hour: 18, minute: 21 }, // 6:21 PM
+            isha: { hour: 19, minute: 41 }    // 7:41 PM
+        };
+
+
+        // === عند تحميل الصفحة ===
+        document.addEventListener('DOMContentLoaded', () => {
+            showCurrentDay(); 
+            showCurrentPrayerTab(); 
+            loadProgress(); 
+            updateClock(); 
+            updateTaskStates(); 
+
+            // تشغيل التحديثات الدورية
+            setInterval(updateClock, 1000); 
+            mainInterval = setInterval(updateTaskStates, 10000); 
+
+            // إضافة مستمع لنافذة التحفيز
+            document.getElementById('motivationModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    hideMotivationModal();
+                }
+            });
+        });
+
+        // === إظهار اسم اليوم ===
+        function showCurrentDay() {
+            const todayIndex = new Date().getDay(); // 0 = Sunday
+            document.getElementById('current-day').textContent = `اليوم: ${dayNames[todayIndex]}`;
+        }
+
+        // --- دالة مساعدة لإنشاء كائنات التاريخ لأوقات الصلاة ---
+        function getPrayerTimeDates(now) {
+            const dates = {};
+            const tomorrow = new Date(now);
+            tomorrow.setDate(now.getDate() + 1);
+
+            for (const key in prayerTimeDefinitions) {
+                const time = prayerTimeDefinitions[key];
+                dates[key] = new Date(now);
+                dates[key].setHours(time.hour, time.minute, 0, 0);
+            }
+
+            // حالة خاصة: نهاية وقت العشاء هي الفجر في اليوم التالي
+            dates.fajr_nextDay = new Date(tomorrow);
+            dates.fajr_nextDay.setHours(prayerTimeDefinitions.fajr.hour, prayerTimeDefinitions.fajr.minute, 0, 0);
+            
+            return dates;
+        }
+
+        // --- يحدد كتلة الصلاة الحالية بناءً على الوقت ---
+        function getCurrentBlock(now, prayerTimeDates) {
+            if (now >= prayerTimeDates.fajr && now < prayerTimeDates.dhuhr) {
+                return 'fajr';
+            }
+            if (now >= prayerTimeDates.dhuhr && now < prayerTimeDates.asr) {
+                return 'dhuhr';
+            }
+            if (now >= prayerTimeDates.asr && now < prayerTimeDates.maghrib) {
+                return 'asr';
+            }
+            if (now >= prayerTimeDates.maghrib && now < prayerTimeDates.isha) {
+                return 'maghrib';
+            }
+            // يعالج حالة (ما بعد العشاء) و (ما قبل الفجر)
+            if (now >= prayerTimeDates.isha || now < prayerTimeDates.fajr) {
+                return 'isha';
+            }
+            return 'isha'; // افتراضي
+        }
+        
+        // --- إظهار لسان الصلاة بناءً على الوقت ---
+        function showCurrentPrayerTab() {
+            const now = new Date();
+            const prayerDates = getPrayerTimeDates(now);
+            const currentBlockId = getCurrentBlock(now, prayerDates);
+            showPrayer(currentBlockId);
+        }
+
+        // === دالة: عرض جدول ولسان صلاة محدد ===
+        function showPrayer(prayerId) {
+            document.querySelectorAll('.schedule-table').forEach(table => table.classList.remove('active'));
+            document.querySelectorAll('.prayer-tab').forEach(tab => tab.classList.remove('active'));
+
+            const tableToShow = document.getElementById(`schedule-${prayerId}`);
+            if (tableToShow) tableToShow.classList.add('active');
+            
+            const tabToActivate = document.querySelector(`.prayer-tab[onclick="showPrayer('${prayerId}')"]`);
+            if (tabToActivate) tabToActivate.classList.add('active');
+
+            updateTaskStates();
+        }
+
+        // === تحديث الساعة الحية ===
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            document.getElementById('digital-clock').textContent = timeString;
+        }
+
+        // === التعامل مع إنجاز مهمة (*** مع الإصلاح ***) ===
+        function handleTaskCheck(checkbox) {
+            saveProgress(checkbox.id, checkbox.checked);
+
+            if (checkbox.checked) {
+                // 1. إظهار نافذة التحفيز أولاً
+                showMotivationModal();
+            }
+            
+            // 2. تأخير تحديث الجدول قليلاً لإعطاء النافذة فرصة للظهور
+            setTimeout(updateTaskStates, 50); // 50ms delay
+        }
+
+        // === حفظ التقدم في المتصفح ===
+        function saveProgress(checkboxId, isChecked) {
+            try {
+                localStorage.setItem(checkboxId, isChecked);
+            } catch (e) {
+                console.error("فشل حفظ التقدم في localStorage:", e);
+            }
+        }
+
+        // === تحميل التقدم المحفوظ ===
+        function loadProgress() {
+            document.querySelectorAll('.task-check').forEach(checkbox => {
+                try {
+                    const isChecked = localStorage.getItem(checkbox.id) === 'true';
+                    checkbox.checked = isChecked;
+                } catch (e) {
+                    console.error("فشل تحميل التقدم من localStorage:", e);
+                }
+            });
+        }
+
+        // === الوظيفة الأساسية لتحديث حالات المهام ===
+        function updateTaskStates() {
+            const now = new Date();
+            const prayerDates = getPrayerTimeDates(now);
+            const currentBlockId = getCurrentBlock(now, prayerDates);
+
+            let totalTasks = 0;
+            let completedTasks = 0;
+            let currentTaskName = "لا توجد مهمة حالية (وقت راحة)";
+            let isFirstActiveTaskInBlock = true; // لإيجاد اسم المهمة الحالية
+
+            // التكرار على *جميع* الجداول لتحديث حالتها
+            document.querySelectorAll('.schedule-table').forEach(table => {
+                const tableId = table.id.replace('schedule-', ''); // 'fajr', 'dhuhr', etc.
+                
+                // تحديد وقت نهاية هذا البلوك
+                let blockEndTime;
+                if (tableId === 'fajr') blockEndTime = prayerDates.dhuhr;
+                else if (tableId === 'dhuhr') blockEndTime = prayerDates.asr;
+                else if (tableId === 'asr') blockEndTime = prayerDates.maghrib;
+                else if (tableId === 'maghrib') blockEndTime = prayerDates.isha;
+                else if (tableId === 'isha') blockEndTime = prayerDates.fajr_nextDay; // ينتهي عند الفجر غداً
+                else return; 
+
+                // متغير محلي لتتبع اسم المهمة في البلوك النشط فقط
+                let isFirstActiveTaskInThisBlock = (tableId === currentBlockId);
+
+                const rows = table.querySelectorAll('tbody tr');
+                rows.forEach(row => {
+                    const checkbox = row.querySelector('.task-check');
+                    if (!checkbox) return; 
+
+                    totalTasks++; // حساب النسبة الإجمالية لليوم
+                    const taskName = row.querySelector('.task-cell').textContent;
+                    const statusCell = row.querySelector('.status-cell');
+
+                    if (checkbox.checked) {
+                        completedTasks++;
+                        row.className = 'task-complete';
+                        statusCell.textContent = 'أُنجز ✔';
+                    } else {
+                        // (المهمة لم تنجز)
+                        if (tableId === currentBlockId) {
+                            // 1. الحالة: نشط (البلوك الحالي)
+                            row.className = 'task-active';
+                            statusCell.textContent = 'قيد التنفيذ...';
+                            if (isFirstActiveTaskInBlock) {
+                                currentTaskName = taskName; // إيجاد أول مهمة غير منجزة
+                                isFirstActiveTaskInBlock = false; // توقف عن البحث
+                            }
+                        } else if (now >= blockEndTime) {
+                            // 2. الحالة: فاتك (وقت البلوك انتهى)
+                            row.className = 'task-missed';
+                            statusCell.textContent = 'فاتك!';
+                            if (!row.dataset.warned) {
+                                showModal(); // إظهار التذكير بالآية
+                                row.dataset.warned = 'true';
+                            }
+                        } else {
+                            // 3. الحالة: قادم (وقت البلوك لم يبدأ بعد)
+                            row.className = 'task-upcoming';
+                            statusCell.textContent = 'قادم';
+                            row.dataset.warned = 'false';
+                        }
+                    }
+                });
+            });
+
+            // تحديث لوحة التحكم بالنسبة الإجمالية لليوم
+            updateDashboard(totalTasks, completedTasks, currentTaskName);
+        }
+        
+        function updateDashboard(total, completed, taskName) {
+            // تحديث شريط التقدم
+            const progressBar = document.getElementById('progress-bar-inner');
+            let percentage = 0;
+            if (total > 0) {
+                percentage = (completed / total) * 100;
+            }
+            progressBar.style.width = `${percentage}%`;
+            progressBar.textContent = `${Math.round(percentage)}%`;
+
+            // تحديث المهمة الحالية
+            document.getElementById('current-task').textContent = taskName;
+        }
+
+        // === وظائف النافذة المنبثقة (Modal) للتذكير ===
+        function showModal() {
+            document.getElementById('taskModal').classList.add('visible');
+        }
+
+        function hideModal() {
+            document.getElementById('taskModal').classList.remove('visible');
+        }
+
+        document.getElementById('taskModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                hideModal();
+            }
+        });
+
+        // --- وظائف نافذة التحفيز ---
+        function showMotivationModal() {
+            const modal = document.getElementById('motivationModal');
+            const messageEl = document.getElementById('motivationMessage');
+
+            // اختيار آية عشوائية (تجنب التكرار)
+            let randomIndex;
+            do {
+                randomIndex = Math.floor(Math.random() * motivationalVerses.length);
+            } while (motivationalVerses.length > 1 && randomIndex === lastVerseIndex);
+            
+            lastVerseIndex = randomIndex;
+            const quote = motivationalVerses[randomIndex];
+            
+            messageEl.textContent = quote;
+            modal.classList.add('visible');
+
+            // إخفاء تلقائي بعد 3 ثواني
+            setTimeout(hideMotivationModal, 3000);
+        }
+
+        function hideMotivationModal() {
+            document.getElementById('motivationModal').classList.remove('visible');
+        }
+
+    </script>
+</body>
+</html>
