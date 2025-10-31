@@ -69,18 +69,16 @@
 
         /* --- أنماط الحالات (قادم، نشط، مكتمل، فائت) --- */
         .task-upcoming { color: #64748b; }
+
+        /* *** تم التعديل هنا: إزالة الخلفية الزرقاء والحدود *** */
         .task-active {
-            background-color: #eff6ff;
-            border-right: 5px solid #3b82f6;
+            /* الخلفية الافتراضية بيضاء الآن */
             font-weight: 600;
-            color: #1e40af;
-            animation: pulse-bg 2s infinite;
+            color: #1e40af; /* يبقى النص ملوناً لتمييز الحالة */
+            /* تم حذف الخلفية والحدود والأنيميشن */
         }
-        @keyframes pulse-bg {
-            0% { background-color: #eff6ff; }
-            50% { background-color: #dbeafe; }
-            100% { background-color: #eff6ff; }
-        }
+        /* تم حذف @keyframes pulse-bg */
+
         .task-complete { background-color: #f0fdf4; color: #6b7280; }
         .task-complete .task-cell { text-decoration: line-through; color: #15803d; }
         .task-complete .status-cell { color: #16a34a; font-weight: 700; }
@@ -163,7 +161,7 @@
                 <tr>
                     <td><input type="checkbox" class="task-check" id="task-2" onchange="handleTaskCheck(this)"></td>
                     <td class="task-cell">صلاة الفجر</td>
-                    <td>أذكار الصباح</td>
+                    <td>أَذْكَارُ الصَّبَاحِ</td>
                     <td class="status-cell"></td>
                 </tr>
                 <tr>
@@ -200,7 +198,7 @@
                 <tr>
                     <td><input type="checkbox" class="task-check" id="task-6" onchange="handleTaskCheck(this)"></td>
                     <td class="task-cell">صلاة الظهر</td>
-                    <td>أذكار</td>
+                    <td>سُبْحَانَ اللَّهِ (33)</td>
                     <td class="status-cell"></td>
                 </tr>
                 <tr>
@@ -231,7 +229,7 @@
                 <tr>
                     <td><input type="checkbox" class="task-check" id="task-9" onchange="handleTaskCheck(this)"></td>
                     <td class="task-cell">صلاة العصر</td>
-                    <td>أذكار</td>
+                    <td>الْحَمْدُ لِلَّهِ (33)</td>
                     <td class="status-cell"></td>
                 </tr>
                 <tr>
@@ -274,7 +272,7 @@
                 <tr>
                     <td><input type="checkbox" class="task-check" id="task-14" onchange="handleTaskCheck(this)"></td>
                     <td class="task-cell">صلاة المغرب</td>
-                    <td>أذكار المساء</td>
+                    <td>أَذْكَارُ المَسَاءِ</td>
                     <td class="status-cell"></td>
                 </tr>
                 <tr>
@@ -311,7 +309,7 @@
                 <tr>
                     <td><input type="checkbox" class="task-check" id="task-18" onchange="handleTaskCheck(this)"></td>
                     <td class="task-cell">صلاة العشاء</td>
-                    <td>أذكار</td>
+                    <td>اللَّهُ أَكْبَرُ (33)</td>
                     <td class="status-cell"></td>
                 </tr>
                 <tr>
@@ -411,10 +409,17 @@
             setInterval(updateClock, 1000); 
             mainInterval = setInterval(updateTaskStates, 10000); 
 
-            // إضافة مستمع لنافذة التحفيز
+            // *** تم التعديل هنا ***
+            // إضافة مستمع لنافذة التحفيز (يغلق عند النقر في أي مكان)
             document.getElementById('motivationModal').addEventListener('click', function(e) {
+                hideMotivationModal();
+            });
+            // *** نهاية التعديل ***
+            
+            // إضافة مستمع للنافذة الأخرى (نافذة التذكير)
+            document.getElementById('taskModal').addEventListener('click', function(e) {
                 if (e.target === this) {
-                    hideMotivationModal();
+                    hideModal();
                 }
             });
         });
@@ -623,13 +628,10 @@
             document.getElementById('taskModal').classList.remove('visible');
         }
 
-        document.getElementById('taskModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                hideModal();
-            }
-        });
+        // (المستمع لهذه النافذة تم نقله إلى DOMContentLoaded)
 
-        // --- وظائف نافذة التحفيز ---
+
+        // --- *** تم التعديل هنا: حذف المؤقت التلقائي *** ---
         function showMotivationModal() {
             const modal = document.getElementById('motivationModal');
             const messageEl = document.getElementById('motivationMessage');
@@ -646,14 +648,13 @@
             messageEl.textContent = quote;
             modal.classList.add('visible');
 
-            // إخفاء تلقائي بعد 3 ثواني
-            setTimeout(hideMotivationModal, 3000);
+            // (تم حذف الإخفاء التلقائي)
         }
 
         function hideMotivationModal() {
             document.getElementById('motivationModal').classList.remove('visible');
         }
-
+        // --- *** نهاية التعديل *** ---
     </script>
 </body>
 </html>
